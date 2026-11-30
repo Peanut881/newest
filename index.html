@@ -1,0 +1,324 @@
+# `index.html` — 網頁主結構（已配合同層資料夾與全小寫檔名）
+
+請直接覆蓋你資料夾中的 **`index.html`**：
+
+```html
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>貪吃蛇台大冒險 - 3D 賽博夜店夜市多人連線</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Orbitron:wght@600;800;900&display=swap" rel="stylesheet" />
+  <!-- 引入同層資料夾的 style.css -->
+  <link rel="stylesheet" href="./style.css" />
+  <!-- Three.js 3D 引擎與 MQTT.js 免費公共即時連線函式庫 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+</head>
+<body>
+  <!-- 3D 渲染畫布容器 -->
+  <div id="game-container"></div>
+
+  <!-- 賽博掃描線、加速速度線、辣椒火焰、夜店派對光暈、受傷紅光特效 -->
+  <div id="cyber-scanlines"></div>
+  <div id="speed-lines"></div>
+  <div id="chili-aura"></div>
+  <div id="party-strobe"></div>
+  <div id="damage-flash"></div>
+
+  <!-- 全螢幕直覺觸控瞄準光環與螢幕跳字層 -->
+  <div id="touch-reticle"></div>
+  <div id="floating-popups"></div>
+  <div id="toast-container"></div>
+
+  <!-- 連擊稱號賽博故障橫幅 -->
+  <div id="milestone-banner">
+    <div id="milestone-title">⚡ CYBER STREAK</div>
+    <div id="milestone-sub">連擊倍率飆升中！</div>
+  </div>
+
+  <!-- 左下即時多人戰報 -->
+  <div id="battle-feed"></div>
+
+  <!-- 右下 280x280 即時雷達小地圖 -->
+  <div id="minimap-wrapper">
+    <canvas id="minimap-canvas" width="140" height="140"></canvas>
+    <div class="minimap-caption">📡 280×280 派對雷達</div>
+  </div>
+
+  <!-- 遊戲主畫面 HUD -->
+  <div id="hud">
+    <div class="hud-top">
+      <div class="hud-left-col">
+        <div class="hud-row">
+          <div class="stat-card" id="card-score">
+            <div class="stat-label">SCORE 分數</div>
+            <div class="stat-val" id="hud-score">0</div>
+          </div>
+          <div class="stat-card" id="card-combo">
+            <div class="stat-label">COMBO 連擊</div>
+            <div class="stat-val combo" id="hud-combo">x1</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">HP 生命</div>
+            <div class="stat-val hp" id="hud-hp">❤️❤️❤️</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">LENGTH 蛇長</div>
+            <div class="stat-val" id="hud-length">8</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">SPEED 速度</div>
+            <div class="stat-val" id="hud-speed">1.0x</div>
+          </div>
+        </div>
+
+        <div class="hud-row">
+          <button class="room-pill" id="btn-hud-copy-invite" title="點擊複製好友邀請連結">
+            <span class="status-dot connecting" id="hud-conn-dot"></span>
+            <span id="hud-conn-label">連線中</span> · 房號：<strong id="hud-room-code">TAIPEI-01</strong>
+            (<span id="hud-online-count">1</span>位真人) 🔗
+          </button>
+          <div class="hype-pill" id="hud-hype-pill">🪩 HYPE LV.1 暖場</div>
+        </div>
+
+        <div id="buff-bar"></div>
+      </div>
+
+      <div class="hud-right-col">
+        <div class="hud-actions">
+          <button class="icon-btn" id="btn-hud-mute" title="切換靜音">🔊</button>
+          <button class="icon-btn" id="btn-hud-pause" title="暫停遊戲">⏸️</button>
+        </div>
+
+        <div class="leaderboard-box">
+          <div class="lb-header">
+            <span>🏆 派對排行榜</span>
+            <span class="lb-host-badge" id="lb-host-badge">同步中</span>
+          </div>
+          <div id="leaderboard-list"></div>
+          <div class="lb-wait-hint" id="lb-wait-hint">複製邀請連結找朋友同房開戰！</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="emote-bar">
+        <button class="emote-btn" data-emote="🧋" title="發送珍奶表情">🧋</button>
+        <button class="emote-btn" data-emote="🔥" title="發送火熱表情">🔥</button>
+        <button class="emote-btn" data-emote="⚡" title="發送電光表情">⚡</button>
+        <button class="emote-btn" data-emote="😎" title="發送帥氣表情">😎</button>
+        <button class="emote-btn" data-emote="😱" title="發送驚嚇表情">😱</button>
+        <span id="hud-coords">X:0 Z:0</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 開始大廳覆蓋層 -->
+  <div class="overlay" id="start-overlay">
+    <div class="cyber-vertical-rail left" aria-hidden="true">
+      <div class="cyber-vertical-text" data-vglitch="台大公館賽博夜店夜市">台大公館賽博夜店夜市</div>
+      <div class="cyber-vertical-code" data-vglitch="SYS//NTUMARKET_280">SYS//NTUMARKET_280</div>
+    </div>
+    <div class="cyber-vertical-rail right" aria-hidden="true">
+      <div class="cyber-vertical-text" data-vglitch="純真人即時跨裝置連線">純真人即時跨裝置連線</div>
+      <div class="cyber-vertical-code" data-vglitch="NET//MQTT_WSS_LIVE">NET//MQTT_WSS_LIVE</div>
+    </div>
+
+    <div class="modal-card" data-tilt-panel>
+      <span class="modal-corner tl"></span><span class="modal-corner tr"></span>
+      <span class="modal-corner bl"></span><span class="modal-corner br"></span>
+
+      <div class="game-badge" data-scramble="🪩 280×280 賽博夜店派對夜市 · 純真人跨裝置連線">🪩 280×280 賽博夜店派對夜市 · 純真人跨裝置連線</div>
+      <h1 class="game-title" data-scramble="貪吃蛇台大冒險">貪吃蛇台大冒險</h1>
+      <p class="game-subtitle">彩球雷射夜店 × 珍奶臭豆腐 × 賽博蛇身衣櫃 — 同網址輸入房號立刻開派對！</p>
+
+      <div class="cyber-bgm-strip" id="lobby-bgm-strip" title="點擊切換賽博音樂靜音">
+        <div class="cyber-eq" id="lobby-eq"><span></span><span></span><span></span><span></span><span></span></div>
+        <span id="lobby-bgm-label">🎵 點擊任意處啟動賽博大廳配樂 · NEON LOBBY</span>
+      </div>
+
+      <div class="lobby-status-bar">
+        <div class="lobby-status-left">
+          <span class="status-dot connecting" id="lobby-conn-dot"></span>
+          <span id="lobby-conn-text">正在連線免費公共 MQTT 節點...</span>
+          <button class="mini-btn" id="btn-reconnect-mqtt" style="padding:3px 8px; font-size:11px;" title="手動重新連線與切換節點">🔄 重連</button>
+        </div>
+        <div style="font-weight:700; color:var(--neon-yellow);">
+          歷史最高：<span id="start-best-score">0</span>
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-row-2">
+          <div>
+            <label class="field-label" for="input-nickname">玩家暱稱</label>
+            <input class="neon-input" id="input-nickname" type="text" maxlength="12" placeholder="例如：台大蛇王" />
+          </div>
+          <div>
+            <label class="field-label" for="input-room">房間代碼（同房號即連線）</label>
+            <div class="room-input-group">
+              <input class="neon-input" id="input-room" type="text" maxlength="16" value="TAIPEI-01" />
+              <button class="mini-btn" id="btn-random-room" title="建立隨機新房間">🎲 新房</button>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="field-label">賽博蛇身衣櫃（先選風格，下方可自由搭色）</label>
+          <div class="wardrobe-trigger-row">
+            <div class="wardrobe-current-info">
+              <canvas id="lobby-skin-thumb" width="64" height="64"></canvas>
+              <div>
+                <div style="font-size:14px; font-weight:900; color:#fff;" id="lobby-skin-name">⚡ 霓虹脈衝</div>
+                <div style="font-size:11px; color:rgba(255,255,255,0.72);" id="lobby-skin-desc">整條霓虹發光能量流，隨派對節奏脈動</div>
+              </div>
+            </div>
+            <button class="mini-btn" id="btn-open-wardrobe" style="padding:9px 13px; font-size:13px;" data-scramble="🧥 開啟衣櫃">🧥 開啟衣櫃</button>
+          </div>
+        </div>
+
+        <div>
+          <label class="field-label">選擇霓虹蛇身配色（即時套用至所選風格）</label>
+          <div class="color-picker-row" id="color-picker">
+            <div class="color-swatch selected" data-color="#00f3ff" style="background:#00f3ff;"></div>
+            <div class="color-swatch" data-color="#ff00aa" style="background:#ff00aa;"></div>
+            <div class="color-swatch" data-color="#00ff88" style="background:#00ff88;"></div>
+            <div class="color-swatch" data-color="#ffe600" style="background:#ffe600;"></div>
+            <div class="color-swatch" data-color="#ff6600" style="background:#ff6600;"></div>
+            <div class="color-swatch" data-color="#a855f7" style="background:#a855f7;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="primary-btn" id="btn-start-game" data-scramble="🚀 進入夜店夜市開戰">🚀 進入夜店夜市開戰</button>
+      </div>
+      <div class="btn-row">
+        <button class="secondary-btn" id="btn-copy-invite" data-scramble="🔗 複製好友邀請連結">🔗 複製好友邀請連結</button>
+        <button class="secondary-btn" id="btn-start-mute">🔊 音樂與音效：開</button>
+      </div>
+
+      <div class="rules-strip">
+        <strong>📱 手機直覺操控：</strong>滑動或輕點螢幕任意處即可轉向，<strong>按住螢幕任意處</strong>立刻啟動狂飆加速！<br />
+        <strong>🪩 派對規則：</strong>280×280 超大夜店夜市，連吃越久 <strong>HYPE 派對狂熱等級</strong>越高、彩球雷射越嗨！注意<strong>衝出霓虹邊界會直接瞬間淘汰</strong>；撞路障或對手蛇身扣血歸零即化為滿地高分寶珠！
+      </div>
+    </div>
+  </div>
+
+  <!-- 暫停覆蓋層 -->
+  <div class="overlay hidden" id="pause-overlay">
+    <div class="cyber-vertical-rail left" aria-hidden="true">
+      <div class="cyber-vertical-text" data-vglitch="系統暫停待機中">系統暫停待機中</div>
+      <div class="cyber-vertical-code" data-vglitch="SYS//PAUSE_HOLD">SYS//PAUSE_HOLD</div>
+    </div>
+    <div class="cyber-vertical-rail right" aria-hidden="true">
+      <div class="cyber-vertical-text" data-vglitch="音樂低通濾波模式">音樂低通濾波模式</div>
+      <div class="cyber-vertical-code" data-vglitch="DSP//LPF_ACTIVE">DSP//LPF_ACTIVE</div>
+    </div>
+
+    <div class="modal-card" style="max-width:420px;" data-tilt-panel>
+      <span class="modal-corner tl"></span><span class="modal-corner tr"></span>
+      <span class="modal-corner bl"></span><span class="modal-corner br"></span>
+
+      <div class="game-badge">⏸️ SYSTEM PAUSED</div>
+      <h2 class="game-title" style="font-size:30px;" data-scramble="夜市冒險暫停">夜市冒險暫停</h2>
+      <p class="game-subtitle">線上房間仍保持連線，隨時可以重返派對戰場！</p>
+
+      <div class="btn-row">
+        <button class="primary-btn" id="btn-resume-game" data-scramble="▶️ 繼續狂飆">▶️ 繼續狂飆</button>
+      </div>
+      <div class="btn-row">
+        <button class="secondary-btn" id="btn-pause-restart" data-scramble="🔄 重新開局">🔄 重新開局</button>
+        <button class="secondary-btn" id="btn-pause-lobby" data-scramble="🏠 返回大廳">🏠 返回大廳</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 結算覆蓋層 -->
+  <div class="overlay hidden" id="gameover-overlay">
+    <div class="cyber-vertical-rail left" aria-hidden="true">
+      <div class="cyber-vertical-text" data-vglitch="本次夜市冒險結算">本次夜市冒險結算</div>
+      <div class="cyber-vertical-code" data-vglitch="LOG//SESSION_END">LOG//SESSION_END</div>
+    </div>
+    <div class="cyber-vertical-rail right" aria-hidden="true">
+      <div class="cyber-vertical-text" data-vglitch="準備好再次挑戰了嗎">準備好再次挑戰了嗎</div>
+      <div class="cyber-vertical-code" data-vglitch="SYS//RETRY_READY">SYS//RETRY_READY</div>
+    </div>
+
+    <div class="modal-card" style="max-width:480px;" data-tilt-panel>
+      <span class="modal-corner tl"></span><span class="modal-corner tr"></span>
+      <span class="modal-corner bl"></span><span class="modal-corner br"></span>
+
+      <div class="game-badge" id="gameover-badge">💥 NIGHT MARKET OVER</div>
+      <h2 class="game-title" style="font-size:30px;" data-scramble="夜市冒險結算">夜市冒險結算</h2>
+      <p class="game-subtitle" id="gameover-reason">生命值歸零</p>
+
+      <div class="cyber-bgm-strip" id="gameover-bgm-strip" title="點擊切換賽博音樂靜音">
+        <div class="cyber-eq" id="gameover-eq"><span></span><span></span><span></span><span></span><span></span></div>
+        <span id="gameover-bgm-label">🎵 賽博雨夜尾奏播放中</span>
+      </div>
+
+      <div class="result-grid">
+        <div class="result-box">
+          <div class="stat-label">本局最終分數</div>
+          <div class="result-val" id="final-score">0</div>
+        </div>
+        <div class="result-box">
+          <div class="stat-label">歷史最高紀錄</div>
+          <div class="result-val" id="final-best" style="color:var(--neon-cyan);">0</div>
+        </div>
+        <div class="result-box">
+          <div class="stat-label">最長蛇身紀錄</div>
+          <div class="result-val" id="final-length" style="color:var(--neon-green);">8</div>
+        </div>
+        <div class="result-box">
+          <div class="stat-label">最高連擊 Combo</div>
+          <div class="result-val" id="final-combo" style="color:var(--neon-magenta);">x1</div>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="primary-btn" id="btn-retry-game" data-scramble="⚡ 立即復活重返房間">⚡ 立即復活重返房間</button>
+      </div>
+      <div class="btn-row">
+        <button class="secondary-btn" id="btn-go-lobby" data-scramble="🏠 回大廳換房 / 換色">🏠 回大廳換房 / 換色</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 賽博蛇身衣櫃選單（6 種賽博龐克風格貼圖） -->
+  <div class="overlay hidden" id="wardrobe-overlay">
+    <div class="cyber-vertical-rail left" aria-hidden="true">
+      <div class="cyber-vertical-text" data-vglitch="賽博外殼風格衣櫃">賽博外殼風格衣櫃</div>
+      <div class="cyber-vertical-code" data-vglitch="SKIN//CYBER_LAB">SKIN//CYBER_LAB</div>
+    </div>
+    <div class="cyber-vertical-rail right" aria-hidden="true">
+      <div class="cyber-vertical-text" data-vglitch="霓虹亂碼自由搭配">霓虹亂碼自由搭配</div>
+      <div class="cyber-vertical-code" data-vglitch="HEX//COLOR_SYNC">HEX//COLOR_SYNC</div>
+    </div>
+
+    <div class="modal-card" style="max-width:600px;" data-tilt-panel>
+      <span class="modal-corner tl"></span><span class="modal-corner tr"></span>
+      <span class="modal-corner bl"></span><span class="modal-corner br"></span>
+
+      <div class="game-badge">🧥 CYBER SNAKE WARDROBE</div>
+      <h2 class="game-title" style="font-size:30px;" data-scramble="賽博蛇身風格衣櫃">賽博蛇身風格衣櫃</h2>
+      <p class="game-subtitle">挑選專屬賽博龐克風格貼圖，選定後可回到外面自由搭配 6 種霓虹顏色！</p>
+
+      <div class="wardrobe-grid" id="wardrobe-grid"></div>
+
+      <div class="btn-row">
+        <button class="primary-btn" id="btn-close-wardrobe" data-scramble="✅ 完成換裝返回大廳">✅ 完成換裝返回大廳</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 引入同層資料夾的 main.js -->
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
+```
